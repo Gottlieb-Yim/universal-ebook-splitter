@@ -1,0 +1,65 @@
+{
+  "project": {
+    "name": "Universal Ebook Splitter",
+    "version": "0.2.0"
+  },
+  "paths": {
+    "input": "input",
+    "output": "output",
+    "reports": "reports",
+    "logs": "logs",
+    "cache": "cache"
+  },
+  "formats": {
+    "supported_inputs": ["epub", "azw3", "mobi", "azw", "pdf", "docx", "html", "htm", "txt"],
+    "default_output": {
+      "epub": "epub",
+      "azw3": "azw3",
+      "mobi": "mobi",
+      "azw": "azw3",
+      "pdf": "epub",
+      "docx": "epub",
+      "html": "epub",
+      "htm": "epub",
+      "txt": "epub"
+    },
+    "convertible_targets": ["epub", "azw3", "mobi", "pdf", "docx", "txt"],
+    "calibre_timeout_seconds": 300
+  },
+  "detection": {
+    "min_words_per_book": 200,
+    "min_image_pages_per_book": 5,
+    "min_boundary_score": 3.0,
+    "auto_confirm_threshold": 0.75,
+    "review_threshold": 0.55
+  },
+  "validation": {
+    "coverage_pass": 0.97,
+    "coverage_warn": 0.9,
+    "duplicate_jaccard": 0.85,
+    "min_body_words": 20,
+    "shingle_size": 8,
+    "shingle_step": 4
+  },
+  "metadata": {
+    "online_lookup": false,
+    "cover_lookup": true,
+    "timeout_seconds": 8,
+    "sources": ["openlibrary", "googlebooks"]
+  },
+  "ai": {
+    "enabled": false,
+    "provider": "none",
+    "model": "",
+    "base_url": "",
+    "timeout_seconds": 45,
+    "max_excerpt_chars": 7000
+  },
+  "processing": {
+    "keep_staging": false
+  },
+  "naming": {
+    "max_title_chars": 60,
+    "max_author_chars": 30
+  }
+}

@@ -2,7 +2,7 @@
 
 通用智能电子书合集识别、自动拆分、元数据补全、格式转换、质量验证与批量管理工具。
 
-- 版本：`0.1.0`（见 `config/default.json`）
+- 版本：`0.2.0`（见 `config/default.json`）
 - 核心实现：纯 Python 标准库（无需 `pip install`，离线可用）+ 可选本地 Calibre 命令行工具
 - 跨 AI 平台：核心逻辑不绑定任何模型厂商；AI 只是可选增强层，不可用时自动降级到本地规则引擎
 - 运行平台：Windows 已验证（Windows 10/11 + Git Bash / PowerShell / cmd 均可）；Linux/macOS 未实测
@@ -38,11 +38,11 @@ python scripts/run.py split examples/demo_collection.epub
 python scripts/run.py split examples/demo_collection.epub --format azw3
 python scripts/run.py analyze examples/demo_collection.html
 python scripts/run.py batch examples/
-python scripts/run.py validate output/2026-12-30_任务001/books
+python scripts/run.py validate output/
 python scripts/run.py resume output/2026-12-30_任务001
 ```
 
-- `split` 每次都会创建一个新任务目录 `output/YYYY-MM-DD_任务NNN/`，绝不覆盖旧任务。
+- `split` 拆分后的电子书直接写入 `output/` 文件夹（重名时自动追加 `_2` 等后缀，绝不覆盖旧文件）；工作过程文件放在 `output/YYYY-MM-DD_任务NNN/`，结束后会询问是否删除这些工作文件。
 - 退出码：`0` 完成/含警告完成；`2` 需要人工确认（未擅自拆分）；`1` 失败/部分失败/参数错误。
 - `analyze` 只读：不创建任务目录、不修改输入。
 - `split --json`、`resume --json`、`analyze --json` 的 stdout 为纯 JSON（`split/resume` 的进度日志走 stderr）。
@@ -61,10 +61,10 @@ python scripts/run.py <命令> [参数] [公共选项]
 |---|---|---|
 | `env` | 检查 Python、Calibre、可选包、目录可写性 | `--json` |
 | `analyze <文件>` | 只读分析结构、识别候选边界、置信度、内容单元 | `--json`、`--online`、`--ai` / `--no-ai` |
-| `split <文件>` | 拆分单本合集/单本书并生成任务目录、报告、ZIP | `--format/--to <目标>`、`--review`、`--review-file <JSON>`、`--online`、`--ai` / `--no-ai`、`--json` |
-| `batch <目录或文件>` | 批量拆分目录内受支持文件 | `--format`、`--recursive`、`--no-dedup`、`--review`、`--review-file`、公共选项 |
+| `split <文件>` | 拆分单本合集/单本书，成品直接写入 `output/`，生成工作目录与报告，结束后询问是否清理工作文件 | `--format/--to <目标>`、`--review`、`--review-file <JSON>`、`--cleanup` / `--keep-work`、`--online`、`--ai` / `--no-ai`、`--json` |
+| `batch <目录或文件>` | 批量拆分目录内受支持文件 | `--format`、`--recursive`、`--no-dedup`、`--review`、`--review-file`、`--cleanup` / `--keep-work`、公共选项 |
 | `validate <文件或目录>` | 无源独立复检成品（结构/目录/封面/元数据/跨文件重复） | `--json` |
-| `resume <任务目录>` | 恢复待确认/部分失败/被清理过成品的任务 | `--review`、`--review-file <JSON>`、`--json` |
+| `resume <任务目录>` | 恢复待确认/部分失败/被清理过成品的任务 | `--review`、`--review-file <JSON>`、`--cleanup` / `--keep-work`、`--json` |
 
 公共选项：`--config <JSON>`（与默认配置深度合并）、`--online`、`--ai`、`--no-ai`、`--json`。
 
@@ -79,7 +79,7 @@ python scripts/run.py <命令> [参数] [公共选项]
 ### 人工确认（`--review` / `--review-file`）
 
 当检测器无法确定边界时（`mode=uncertain`、候选不足、置信度低于阈值、AI 与本地不一致等），`split`：
-不拆分任何书、`books/` 为空、不生成 ZIP、报告写明原因，退出码 `2`。
+不拆分任何书、`output/` 中不产生成品、不生成 ZIP 或打包文件、报告写明原因，退出码 `2`。
 
 提供人工边界的方式：
 
@@ -126,7 +126,7 @@ Universal Ebook Splitter/
 │  ├─ enrichment.py          # 可选外部书目补全（Open Library / Google Books，仅 ISBN）
 │  ├─ validator.py           # 拆分后质量验证（结构/内容/顺序/图片/目录/封面/元数据/重复/串书）
 │  ├─ report.py              # report.json / report.md 生成
-│  ├─ pipeline.py            # 14 阶段处理流程、检查点恢复、ZIP、异常兜底
+│  ├─ pipeline.py            # 14 阶段处理流程、检查点恢复、异常兜底
 │  └─ __init__.py
 ├─ engines/                  # 领域引擎
 │  ├─ normalizer.py          # 输入格式检测与归一化为“工作用 EPUB”（TXT 原生转换、其余经 Calibre）
@@ -167,14 +167,14 @@ Universal Ebook Splitter/
 | 11 | 逐本物化：保留原文、目录导航、图片资源、链接；生成原始 EPUB | `engines/epub.py`、`core/epub_package.py` |
 | 12 | 输出格式转换（拆分之后进行；逐本失败不影响其他本） | `core/converter.py` |
 | 13 | 逐本质量验证（结构与内容、转换后回读、重复与串书） | `core/validator.py` |
-| 14 | 报告、ZIP、状态判定、日志、缓存清理、恢复支持 | `core/report.py`、`pipeline` |
+| 14 | 报告、状态判定、日志、缓存清理、询问删除工作文件、恢复支持 | `core/report.py`、`pipeline`、`scripts/run.py` |
 
 ---
 
 ## 6. 智能合集识别（五层机制）
 
 1. **文件结构层**：spine 文档/单元数量与顺序、独立标题页、版权页簇（书名页+版权页合并）、封面吸收（Calibre 转换产生的零词纯图封面页并入紧邻的下一本书）。
-2. **目录章节层**：解析 EPUB3 NAV 与 EPUB2 NCX；顶层分组对应 book/part 时的不同权重；`toc-generic-group` 仅作辅助。
+2. **目录章节层**：解析 EPUB3 NAV 与 EPUB2 NCX；顶层分组对应 book/part 时的不同权重；顶层连续编号的卷册系列（如 `名侦探柯南 卷1`–`卷8`、`Series Vol. 1`–`Vol. 8`，同一前缀下至少 2 个不同序号）按 `toc-book-group` 强信号识别，适配目录标签带系列名前缀的漫画合集；`toc-generic-group` 仅作辅助。
 3. **正文语义层**：`Book N` / `Volume N` / `第X卷(部/册/辑)` / `Part` / `Chapter` / `第X章(节/回)` 标题；章节编号重新从 1 开始（`chapter-reset`）；作者署名、版权/ISBN 标记；平铺无标题的 PDF 重排输出会按独立标题行提升为 h1/h2。
 4. **AI 辅助层**（可选，默认关闭）：把单元摘要、标题、目录标签、启发式分数/信号与截断摘录发给 Provider，要求返回 JSON 边界建议；解析失败/网络失败/无 Key 均降级并记录警告。
 5. **交叉验证层**：候选边界按信号加权打分（强信号：`book-marker`、`copyright-page`、`toc-book-group`、`toc-book-entry`；`part-marker`、`chapter-reset`、`ai-boundary` 等为弱信号）。
@@ -182,7 +182,7 @@ Universal Ebook Splitter/
 决策规则（`config/default.json → detection`）：
 
 - 弱信号单独出现**绝不**触发拆分（例如只有 Part/篇/卷 标记或章节重新编号）。
-- 自动拆分需要：至少 2 个达到 `min_boundary_score`（默认 3.0）的强候选；每本书正文词数 ≥ `min_words_per_book`（默认 200）；综合置信度 ≥ `auto_confirm_threshold`（默认 0.75）；AI 未提出异议。
+- 自动拆分需要：至少 2 个达到 `min_boundary_score`（默认 3.0）的强候选；每本书正文词数 ≥ `min_words_per_book`（默认 200）**或**图片页数 ≥ `min_image_pages_per_book`（默认 5，纯图片漫画/绘本没有可提取文字时使用）；综合置信度 ≥ `auto_confirm_threshold`（默认 0.75）；AI 未提出异议。
 - 不满足时：`requires_review=true`、不自动拆分，输出原因与置信度，等待人工确认。
 - 只有一个前置书名页/版权页信号（单元 0–2）时按单本书处理；唯一强边界若出现在靠后位置则判为不确定。
 - AI 与本地边界集合不一致、AI 新增多个本地不支持的边界 → 强制进入人工确认；AI 单独永远不能把弱边界变成自动拆分。
@@ -195,7 +195,8 @@ Universal Ebook Splitter/
 - 字段：`Title / Authors / Author Sort / Contributors / Publisher / Published Date / ISBN / Language / Tags / Series / Series Index / Comments / Cover / Identifiers / Rights / Source`。
 - 优先级：本书段内版权页/书名页 > 源包元数据（仅对单本书权威）> 源文件名（仅单本兜底）> 可选外部书目（按本地发现的 ISBN 查询）。
 - **严禁编造**：查不到的字段留空并写入 `missing_fields`；无法确认的书名使用占位 `待确认书名 NN` 并写入 `pending_confirmation`；每个字段在 `field_sources` 记录来源；冲突时保留本地值并记录 `pending_confirmation`。
-- 多本书合集不会把合集元数据（合集书名、合集 ISBN、合集封面）当作单本元数据；语言可标注为 `source_metadata_shared`。
+- 多本书合集不会把合集元数据（合集书名、合集作者、合集出版社、合集 ISBN、合集简介/主题/版权、合集封面）当作单本元数据；语言可标注为 `source_metadata_shared`。纯图片卷册的书名来自目录卷名，因没有文字层可提取作者/出版社等字段，这些字段按规则如实留空（不借用合集元数据），报告标记 WARNING 但仍交付。
+- 合集封面页防护：位于正文前或首本内的合集封面页/图片会被识别并从拆分后的单本内容中移除（包括仅引用合集封面的图片页与内嵌 `<img>` 引用），漫画等以图片页为主的合集也不会把合集封面带入某一本。
 - 封面：单本优先保留原始封面；合集优先取本书段前 3 个单元中低文字量（≤80 词）的内嵌图片，≥2000 字节，排除合集封面哈希与已被其他书使用的封面；其次（仅 `--online` 且启用时）用已校验 ISBN 查询外部封面；都没有则保持缺失（`cover_status=missing`），绝不拿合集总封面冒充。
 - 外部补全（`core/enrichment.py`）：Open Library 优先，Google Books 兜底；仅发送 ISBN；校验返回记录的 ISBN 与查询一致，否则丢弃并警告；只填空字段，不覆盖本地字段；默认关闭。
 
@@ -203,25 +204,27 @@ Universal Ebook Splitter/
 
 ## 8. 输出与验证
 
-任务目录结构：
+输出目录结构（不再生成 ZIP 压缩包）：
 
 ```
-output/YYYY-MM-DD_任务NNN/
-├─ books/       # 交付成品（通过验证或仅有警告的书）
-├─ covers/      # 每本书的独立封面图片
-├─ metadata/    # 每本书的元数据 JSON（含 metadata_export 与 field_sources）
-├─ reports/     # report.json / report.md
-├─ ZIP/全部电子书.zip   # 仅包含交付成品（失败/被隔离的不进入）
-├─ rejected/    # 仅在验证 FAIL 时出现：被隔离的成品（不进入 books/ 与 ZIP）
-└─ task.json    # 任务清单、方案、逐本检查点与输出哈希
+output/
+├─ 01_书名_作者.epub / .azw3 / .mobi / .docx / .txt / .pdf   # 拆分后的电子书成品（直接位于 output/）
+└─ YYYY-MM-DD_任务NNN/          # 工作过程文件（可选保留；结束时询问是否删除）
+   ├─ covers/                   # 每本书的独立封面图片
+   ├─ metadata/                 # 每本书的元数据 JSON（含 metadata_export 与 field_sources）
+   ├─ reports/                  # report.json / report.md
+   ├─ rejected/                 # 仅在验证 FAIL 时出现：被隔离的成品
+   └─ task.json                 # 任务清单、方案、逐本检查点与输出哈希
 ```
+
+- 拆分结束后 CLI 会列出工作过程产生的文件并询问“是否删除工作过程产生的其他文件？[y/N]”：回答 `y` 只删除工作目录、全局 `reports/` 副本与任务日志，`output/` 中的电子书成品保留；回答否或直接回车则保留（可按需 `resume`）。也可用 `--cleanup` 直接删除，或用 `--keep-work` 跳过询问直接保留；`--json` 模式不进行交互询问。
 
 验证项（`core/validator.py`，逐本写入报告；结果 `PASS / WARNING / FAIL`）：
 
-文件存在、可正常打开、格式正确、正文存在、章节完整、章节顺序、内容完整性（期望内容 shingle 覆盖率）、无明显截断（覆盖率与长度比）、图片资源、目录导航、封面、元数据-标题、元数据-作者、元数据-语言、元数据-完整性、元数据-写入回读、重复书籍（与其他成品 Jaccard ≥ 0.85 判 FAIL）、章节串书（残差长 shingle 占比 > 20% 判 FAIL）。
+文件存在、可正常打开、格式正确、正文存在（纯图片书按图片页存在判定，期望 ≥3 张且实到 ≥80% 时 PASS）、章节完整、章节顺序、内容完整性（期望内容 shingle 覆盖率）、无明显截断（覆盖率与长度比）、图片资源、目录导航、封面、元数据-标题、元数据-作者、元数据-语言、元数据-完整性、元数据-写入回读、重复书籍（与其他成品 Jaccard ≥ 0.85 判 FAIL；无文字 shingle 的纯图片书改用正文图片字节集合签名判定）、章节串书（残差长 shingle 占比 > 20% 判 FAIL）。
 
 - 非 EPUB 成品：先 `ebook-meta` 读取，再用 Calibre 回读为 EPUB 后检查同一套内容/结构项（验证在任务 `.work` 目录进行，结束后清理）。
-- 验证 FAIL 的书：移入 `rejected/`，`output_filename` 记为 `rejected/...`，任务状态变为 `partial`（有其他成功本）或 `failed`（全部失败），退出码 1，ZIP 排除。
+- 验证 FAIL 的书：移入 `rejected/`，`output_filename` 记为 `rejected/...`，任务状态变为 `partial`（有其他成功本）或 `failed`（全部失败），退出码 1，不作为成品留在 `output/`。
 - `validate` 命令可在没有源文件的情况下复检任意成品目录，并检测同一批次内的重复内容。
 - 内容样本使用“内容定义锚点”shingle（按窗口自身哈希取样），即使正文前有不同长度的书名页也能稳定计算覆盖率与重复度。
 
@@ -260,6 +263,7 @@ DRM：检测到加密（EPUB `META-INF/encryption.xml` 中非字体混淆算法�
 | `formats.convertible_targets` | `epub,azw3,mobi,pdf,docx,txt` | 允许的转换目标 |
 | `formats.calibre_timeout_seconds` | 300 | Calibre 单次调用超时 |
 | `detection.min_words_per_book` | 200 | 自动拆分时每本书的最小词数 |
+| `detection.min_image_pages_per_book` | 5 | 纯图片书的最小正文图片页数（与词数门槛二选一满足） |
 | `detection.min_boundary_score` | 3.0 | 强候选最低分 |
 | `detection.auto_confirm_threshold` | 0.75 | 自动拆分最低置信度 |
 | `detection.review_threshold` | 0.55 | 置信度低于该值判为 `uncertain` |
@@ -325,10 +329,12 @@ python -m unittest tests.test_cli_epub -v
 python -m unittest tests.test_validation_safety -v
 python -m unittest tests.test_formats_and_batch -v
 python -m unittest tests.test_ai_metadata -v
+python -m unittest tests.test_v020_requirements -v
+python -m unittest tests.test_image_only_comics -v
 ```
 
 - 仅用标准库 `unittest`；测试工作区创建在系统临时目录 `%TEMP%/universal_ebook_splitter_tests`，自动清理，不污染工程目录。
-- 最新结果：**55 个用例全部通过**（约 80 秒；其中多格式/转换用例需要本机 Calibre）。详见 `docs/TEST_REPORT.md`。
+- 最新结果：**62 个用例全部通过**（约 100 秒；其中多格式/转换用例需要本机 Calibre）。详见 `docs/TEST_REPORT.md`。
 - 合成样本（`tests/helpers.py`）：EPUB（每个 fixture 独立生成，非调用生产 `build_epub`）、TXT、HTML、PDF、以及经 Calibre 生成的 AZW3/MOBI/AZW/DOCX 输入。
 
 ---
