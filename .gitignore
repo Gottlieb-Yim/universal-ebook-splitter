@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# 运行产物（工具自动创建；保留空目录占位）
+cache/*
+!cache/.gitkeep
+output/*
+!output/.gitkeep
+reports/*
+!reports/.gitkeep
+logs/*
+!logs/.gitkeep
+input/*
+!input/.gitkeep
+review.json
+
+# 敏感配置 / 密钥
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+
+# 打包产物
+*.zip
+
+# 编辑器 / 系统文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
